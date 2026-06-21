@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Kubik">
+    <meta name="application-name" content="Kubik">
+    <meta name="theme-color" content="#f8fafc">
+    <title>Kubik</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
+    
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --danger: #ff4757;
+            --danger-dark: #ff1e34;
+            --success: #2ed573;
+            --success-dark: #26b360;
+            --bg-grad-1: #f8fafc;
+            --bg-grad-2: #e2e8f0;
+            --text-main: #334155;
+            --text-muted: #64748b;
+        }
+
+        html, body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, var(--bg-grad-1) 0%, var(--bg-grad-2) 100%);
+            touch-action: none !important; overscroll-behavior: none !important;
+            margin: 0; padding: 0; height: 100vh; height: 100dvh; width: 100vw;
+            color: var(--text-main); overflow: hidden; user-select: none; -webkit-user-select: none;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .screen-hidden { display: none !important; }
+        
+        .main-wrapper {
+            width: 100%; max-width: 420px; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 1rem; box-sizing: border-box; position: relative; overflow: hidden;
+        }
+        
+        #splash-screen {
+            position: fixed; inset: 0; background: linear-gradient(135deg, var(--bg-grad-1) 0%, var(--bg-grad-2) 100%);
+            z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .splash-logo-wrap { animation: pulse-splash 1.5s infinite alternate ease-in-out; }
+        @keyframes pulse-splash { 0% { transform: scale(0.95); } 100% { transform: scale(1.05); } }
+        .splash-hide { opacity: 0; transform: scale(1.1); pointer-events: none; }
+
+        /* UI COMPONENTS */
+        .box-input-wrap {
+            width: 100%; background: #fff; border-radius: 14px; padding: 0.5rem 1rem;
+            display: flex; align-items: center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02), 0 2px 8px rgba(0,0,0,0.03);
+            border: 2px solid transparent; transition: border 0.2s; box-sizing: border-box;
+        }
+        .box-input-wrap:focus-within { border-color: var(--primary); }
+        .box-input-wrap input {
+            flex: 1; border: none; background: transparent; padding: 0.5rem 0; width: 100%;
+            font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 1.1rem;
+            color: var(--text-main); outline: none; text-align: center;
+        }
+        .box-input-wrap input::placeholder { color: #cbd5e1; }
+
+        .btn-3d {
+            width: 100%; font-weight: 900; font-size: 1rem; padding: 0.9rem;
+            border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+            transition: all 0.1s active; cursor: pointer; border: none; outline: none;
+            text-transform: uppercase; letter-spacing: 1.5px; color: white; box-sizing: border-box;
+        }
+        .btn-3d:active { transform: translateY(4px); box-shadow: none !important; margin-bottom: -4px; margin-top: 4px;}
+        
+        .btn-solo { background: #38bdf8; box-shadow: 0 5px 0 #0284c7; }
+        .btn-host { background: #8b5cf6; box-shadow: 0 5px 0 #6d28d9; }
+        .btn-join { background: #fb7185; box-shadow: 0 5px 0 #e11d48; }
+        .btn-start { background: var(--success); box-shadow: 0 5px 0 var(--success-dark); }
+        .btn-ready { background: #f1f5f9; box-shadow: 0 5px 0 #cbd5e1; color: #64748b;}
+        .btn-ready.is-ready { background: var(--danger); box-shadow: 0 5px 0 var(--danger-dark); color: white;}
+        .btn-cancel { background: #e2e8f0; box-shadow: 0 5px 0 #cbd5e1; color: #475569; }
+
+        .btn-back {
+            background: #fff; color: #64748b; border: 1.5px solid #f1f5f9;
+            border-radius: 12px; width: 38px; height: 38px; display:flex; align-items:center; justify-content:center;
+            cursor:pointer; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.03); flex-shrink: 0;
+        }
+        .btn-back:active { background: #fee2e2; color: #ef4444; border-color: #fca5a5; transform: scale(0.95); }
+
+        /* LOBBY UI */
+        .compact-room-bar {
+            width: 100%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 14px; padding: 1rem 1.5rem;
+            display: flex; align-items: center; justify-content: space-between;
+            color: white; box-shadow: 0 6px 20px rgba(102,126,234,0.25);
+        }
+        .code-display { font-size: 1.6rem; font-weight: 900; letter-spacing: 6px; line-height: 1; }
+
+        .compact-player-row {
+            width: 100%; background: #fff; border-radius: 14px; padding: 0.6rem 0.8rem;
+            display: flex; align-items: center; justify-content: space-between;
+            border: 1px solid #f1f5f9; box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            transition: all 0.3s;
+        }
+        .compact-player-row.host-active { border-color: var(--primary); background: rgba(99,102,241,0.02); }
+        .compact-player-row.waiting { border: 1px dashed #cbd5e1; background: rgba(255,255,255,0.6); box-shadow: none; opacity: 0.8; }
+        .compact-player-row.ready-glow { border-color: var(--success); background: rgba(46,213,115,0.04); }
+
+        .player-icon { width: 24px; height: 24px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 900; }
+        .role-badge-sm { font-size: 0.55rem; font-weight: 900; padding: 0.2rem 0.4rem; border-radius: 6px; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* GAME BOARD & CELLS (CENTERED) */
+        .game-wrapper { 
+            width: 100%; height: 100%; 
+            display: flex; flex-direction: column; gap: 0.6rem; 
+            justify-content: center; align-items: center;
+        }
+        
+        .board-wrapper {
+            width: 100%; flex: 0 1 auto; min-height: 0;
+            display: flex; justify-content: center; align-items: center; position: relative;
+        }
+        .board-container {
+            width: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 1/1; 
+            background-color: rgba(255,255,255,0.8); backdrop-filter: blur(10px);
+            border-radius: 14px; padding: 6px; box-sizing: border-box; position: relative;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.02), 0 10px 25px rgba(0,0,0,0.04);
+        }
+        .grid-bg { display: grid; gap: 2px; width: 100%; height: 100%; }
+        .cell { background-color: rgba(226,232,240,0.6); border-radius: 6px; transition: transform 0.15s ease-out, background-color 0.1s; }
+        
+        .color-0 { background-color: #ff4757; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15), inset 0 2px 0 rgba(255,255,255,0.4); }
+        .color-1 { background-color: #1e90ff; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15), inset 0 2px 0 rgba(255,255,255,0.4); }
+        .color-2 { background-color: #2ed573; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15), inset 0 2px 0 rgba(255,255,255,0.4); }
+        .color-3 { background-color: #ffa502; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15), inset 0 2px 0 rgba(255,255,255,0.4); }
+        .color-4 { background-color: #9b59b6; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15), inset 0 2px 0 rgba(255,255,255,0.4); }
+        .color-5 { background-color: #ff6b81; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15), inset 0 2px 0 rgba(255,255,255,0.4); }
+        .color-6 { background-color: #1dd1a1; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.15), inset 0 2px 0 rgba(255,255,255,0.4); }
+
+        .highlight { background-color: rgba(99,102,241,0.2); transform: scale(0.92); border-radius: 6px; }
+        .highlight-error { background-color: rgba(255,71,87,0.2); transform: scale(0.92); border-radius: 6px; }
+
+        #ghost-container { position: absolute; top: 6px; left: 6px; right: 6px; bottom: 6px; display: grid; gap: 2px; pointer-events: none; z-index: 5; }
+        .ghost-cell { opacity: 0.7; border: 2px solid rgba(0,0,0,0.15); transform: scale(0.95); border-radius: 6px; animation: pulse-ghost 1s infinite alternate; }
+        @keyframes pulse-ghost { 0% { opacity: 0.5; } 100% { opacity: 0.9; } }
+
+        @keyframes explode-cell { 30% { transform: scale(1.3); background-color: #fff; z-index: 10; box-shadow: 0 0 20px rgba(255,255,255,0.9); } 100% { transform: scale(0); opacity: 0; } }
+        .cell.exploding { animation: explode-cell 0.4s ease-out forwards; position: relative; z-index: 10; }
+        @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-4px,4px)} 40%{transform:translate(4px,-4px)} 60%{transform:translate(-4px,-4px)} }
+        .shake-active { animation: shake 0.3s ease-in-out; }
+
+        /* TRAY & BLOCKS */
+        .tray-container { width: 100%; height: 110px; display: flex; justify-content: space-around; align-items: center; background-color: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px; position: relative; flex-shrink: 0; gap: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); }
+        .shape-slot { width: 32%; height: 100%; display: flex; justify-content: center; align-items: center; position: relative; touch-action: none !important; cursor: grab; background: transparent; border-radius: 10px; transition: all 0.2s; }
+        .shape-slot:active { background: rgba(0,0,0,0.03); transform: scale(0.96); }
+        .shape-mini { display: grid; gap: 2px; pointer-events: none; transform: scale(0.65); transition: opacity 0.15s; transform-origin: center center; will-change: transform; }
+        .shape-enter { animation: popShape 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popShape { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(0.65); opacity: 1; } }
+        .shape-cell { width: 22px; height: 22px; border-radius: 4px; }
+        .drag-clone { position: fixed; top: 0; left: 0; pointer-events: none !important; z-index: 99999; display: grid; gap: 2px; filter: drop-shadow(0 20px 30px rgba(0,0,0,0.3)); will-change: transform; transition: transform 0.05s linear; }
+
+        /* CO-OP PARTNER TRAY */
+        .partner-dashboard { width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.8); backdrop-filter: blur(12px); border-radius: 14px; padding: 6px 12px; flex-shrink: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        .partner-mini-tray { display: flex; gap: 12px; align-items: center; justify-content: flex-end; flex: 1; }
+        .partner-shape-grid { display: grid; gap: 1px; transform: scale(0.45); transform-origin: right center; }
+        .partner-shape-enter { animation: popPartnerShape 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popPartnerShape { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(0.45); opacity: 1; } }
+        .partner-shape-cell { width: 14px; height: 14px; border-radius: 3px; }
+
+        /* MODALS & OVERLAYS */
+        .modal-overlay { position: fixed; inset: 0; background-color: rgba(255,255,255,0.7); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 10000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .modal-overlay.show { opacity: 1; pointer-events: auto; }
+        .modal-content { background: #ffffff; border: 1px solid rgba(255,255,255,0.9); padding: 1.5rem; border-radius: 20px; width: 85%; max-width: 300px; text-align: center; box-shadow: 0 15px 40px rgba(0,0,0,0.1); transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-sizing: border-box;}
+        .modal-overlay.show .modal-content { transform: scale(1); }
+
+        .mode-chip { flex: 1; padding: 0.5rem 0.2rem; border-radius: 10px; font-weight: 800; font-size: 0.75rem; border: 1px solid transparent; transition: all 0.2s; cursor: pointer; text-align: center; background: rgba(0,0,0,0.03); color: var(--text-muted); display: flex; align-items: center; justify-content: center; gap: 0.2rem;}
+        .mode-chip.active { background: rgba(99,102,241,0.08); color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); }
+
+        /* MISC UI */
+        .icon-svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+        .icon-sm { width: 0.9rem; height: 0.9rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #ffffff; padding: 10px 20px; border-radius: 12px; font-size: 0.85rem; font-weight: 800; opacity: 0; transition: opacity 0.3s, transform 0.3s; z-index: 9999; pointer-events: none; width: max-content; text-align: center; box-shadow: 0 8px 20px rgba(0,0,0,0.15);}
+        #toast.show { opacity: 1; transform: translate(-50%, 10px); }
+
+        #timer-bar-outer { width: 100%; height: 6px; background: rgba(0,0,0,0.05); border-radius: 8px; overflow: hidden; flex-shrink: 0; }
+        #timer-bar-inner { height: 100%; background: linear-gradient(90deg, #43e97b, #4facfe); border-radius: 8px; transition: width 1s linear, background 0.5s; }
+        #timer-bar-inner.urgent { background: linear-gradient(90deg, #ff4757, #ffa502); }
+
+        #status-badge { font-size: 0.65rem; font-weight: 800; padding: 2px 8px; border-radius: 8px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; background: rgba(245,158,11,0.15); color: #d97706; }
+        #status-badge.show { opacity: 1; }
+        #status-badge.info { background: rgba(99,102,241,0.15); color: #4f46e5; }
+
+        .session-score-pill {
+            background: rgba(255,255,255,0.9); border-radius: 10px; padding: 3px 10px;
+            font-size: 0.65rem; font-weight: 900; color: var(--text-main);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03); display: flex; align-items: center; gap: 6px; border: 1px solid #f1f5f9;
+        }
+
+        .duel-vs-board { width: 100%; background: rgba(255,255,255,0.9); border-radius: 14px; padding: 6px 12px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.03); border: 1px solid #f1f5f9; }
+        
+        #global-loading {
+            position: fixed; inset: 0; background: rgba(255,255,255,0.9); backdrop-filter: blur(8px);
+            z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        #global-loading.show { opacity: 1; pointer-events: auto; }
+        .loader-spinner { width: 40px; height: 40px; border: 4px solid rgba(99,102,241,0.2); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 1rem; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        
+        @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); } 20% { opacity: 1; transform: translate(-50%, -20px) scale(1.2); } 80% { opacity: 1; transform: translate(-50%, -50px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70px) scale(0.8); } }
+        .floating-text { position: fixed; top: 40%; left: 50%; transform: translateX(-50%); font-weight: 900; text-align: center; z-index: 300; pointer-events: none; animation: floatUp 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; text-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        
+        .btn-reroll {
+            background: #fff; border: 1.5px solid #f1f5f9; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center; gap: 4px;
+            padding: 4px 8px; color: var(--primary); font-size: 0.65rem; font-weight: 900;
+            cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        .btn-reroll:active { transform: scale(0.92); background: rgba(99,102,241,0.1); }
+        .btn-reroll:disabled { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        
+        .mode-label-glow { color: var(--primary); background: rgba(99,102,241,0.1); padding: 2px 6px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+<div id="global-loading">
+    <div class="loader-spinner"></div>
+    <div id="loading-text" class="text-slate-800 font-bold text-base tracking-wider">Mencari Room...</div>
+</div>
+
+<div id="toast"></div>
+
+<div id="splash-screen">
+    <div class="splash-logo-wrap text-center">
+        <h1 class="text-6xl font-black leading-tight tracking-tight text-slate-800">Ku<span style="color:var(--primary)">bik</span></h1>
+    </div>
+</div>
+
+<!-- ===== SCREEN 1: MENU ===== -->
+<div id="screen-menu" class="main-wrapper screen-hidden">
+    <div class="w-full flex flex-col items-center justify-center gap-3">
+        <div class="text-center w-full mb-1">
+            <h1 class="text-5xl font-black leading-tight tracking-tight text-slate-800">Ku<span style="color:var(--primary)">bik</span></h1>
+        </div>
+
+        <div class="box-input-wrap w-full">
+            <input type="text" id="player-name" placeholder="Masukkan Namamu..." maxlength="12" oninput="saveName()" onchange="saveName()">
+        </div>
+
+        <div id="install-hook" class="hidden w-full bg-gradient-to-r from-primary to-[#8b5cf6] p-[1px] rounded-[16px] shadow-sm">
+            <div class="bg-white rounded-[15px] px-3 py-2 flex items-center justify-between w-full">
+                <div class="flex items-center gap-2 text-left">
+                    <div class="bg-primary/10 p-1.5 rounded-lg"><svg class="icon-sm w-4 h-4 text-primary" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg></div>
+                    <div class="flex flex-col">
+                        <span class="text-[10px] font-black text-slate-800 uppercase tracking-widest leading-tight">Aplikasi Resmi</span>
+                        <span class="text-[8px] font-bold text-slate-500 leading-tight mt-0.5">Install untuk main tanpa lag</span>
+                    </div>
+                </div>
+                <button onclick="installPWA()" class="bg-primary text-white text-[9px] font-black px-3 py-1.5 rounded-lg uppercase tracking-wider active:scale-95 shadow-sm transition">Install</button>
+            </div>
+        </div>
+
+        <div class="w-full flex flex-col gap-2 mt-1">
+            <button onclick="window.startSolo()" class="btn-3d btn-solo">MAIN SOLO</button>
+            <div class="w-full flex items-center justify-center gap-3 my-0.5">
+                <div class="h-[2px] flex-1 bg-slate-200 rounded-full"></div>
+                <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Multiplayer</span>
+                <div class="h-[2px] flex-1 bg-slate-200 rounded-full"></div>
+            </div>
+            <div class="flex gap-2 w-full">
+                <button onclick="window.doHostLobby()" class="btn-3d btn-host" style="flex:1; font-size:0.85rem;">BUAT ROOM</button>
+                <button onclick="window.openJoinModal()" class="btn-3d btn-join" style="flex:1; font-size:0.85rem;">GABUNG</button>
+            </div>
+        </div>
+
+        <div class="w-full mt-3 bg-white/90 border border-white rounded-[14px] px-4 py-2.5 flex items-center justify-between shadow-sm">
+            <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">Rekor Solo</span>
+            <span id="my-best-score" class="text-base font-black text-primary">0</span>
+        </div>
+
+        <div class="pt-2 text-[9px] text-slate-400 font-bold tracking-widest uppercase text-center w-full">
+            Dibuat oleh <a href="https://www.instagram.com/kryn.yon" target="_blank" rel="noopener noreferrer" class="text-primary hover:text-primary-dark transition font-black" style="pointer-events: auto;">Karisyono</a>
+        </div>
+    </div>
+</div>
+
+<!-- JOIN ROOM MODAL -->
+<div id="join-modal" class="modal-overlay">
+    <div class="modal-content">
+        <h2 class="text-xl font-black text-slate-800 mb-1">Gabung Room</h2>
+        <p class="text-[10px] font-bold text-slate-400 mb-4 uppercase tracking-wider">Masukkan 4 Digit Kode</p>
+        <div class="w-full bg-[#f8fafc] border-2 border-[#e2e8f0] rounded-[14px] mb-4 overflow-hidden">
+            <input type="text" id="room-code-input" placeholder="ABCD" maxlength="4"
+                style="width:100%; box-sizing:border-box; text-transform:uppercase; letter-spacing:0.6rem; font-size:1.6rem; font-weight:900; color:var(--text-main); background:transparent; border:none; padding: 0.8rem; text-align:center;"
+                oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"
+                onkeydown="if(event.key==='Enter')window.submitJoin()">
+        </div>
+        <div class="flex gap-2 w-full">
+            <button onclick="window.closeJoinModal()" class="btn-3d btn-cancel" style="flex:1; font-size:0.85rem; padding: 0.7rem;">BATAL</button>
+            <button onclick="window.submitJoin()" class="btn-3d btn-join" style="flex:1; font-size:0.85rem; padding: 0.7rem;">MASUK</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== SCREEN 2: LOBBY ===== -->
+<div id="screen-lobby" class="main-wrapper screen-hidden">
+    <div class="w-full flex flex-col items-center justify-center gap-2.5 h-full">
+        <div class="w-full flex items-center justify-between mb-1 shrink-0">
+            <button onclick="window.leaveLobby()" class="btn-back"><svg class="icon-svg"><path d="m15 18-6-6 6-6"/></svg></button>
+            <span class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Lobby Multi</span>
+            <div class="w-10"></div>
+        </div>
+
+        <div class="compact-room-bar shrink-0 w-full">
+            <div class="flex items-center gap-2">
+                <span class="text-[9px] font-black uppercase text-slate-400 tracking-widest">KODE</span>
+                <span id="lobby-id-text" class="text-xl font-black text-primary tracking-widest leading-none drop-shadow-sm">ABCD</span>
+            </div>
+            <button onclick="window.copyRoomCode()" class="text-[9px] bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-black uppercase tracking-widest hover:bg-slate-200 transition active:scale-95">Salin</button>
+        </div>
+
+        <div class="w-full flex flex-col gap-1.5 shrink-0">
+            <div class="compact-player-row host-active" id="card-p1">
+                <div class="flex items-center gap-2">
+                    <div class="player-icon bg-primary text-white">1</div>
+                    <span class="text-[13px] font-black text-slate-800" id="name-p1">Host</span>
+                </div>
+                <span class="role-badge-sm text-primary bg-primary/10">HOST</span>
+            </div>
+
+            <div class="compact-player-row waiting" id="card-p2">
+                <div class="flex items-center gap-2">
+                    <div class="player-icon bg-slate-200 text-slate-500" id="icon-p2">2</div>
+                    <span class="text-[13px] font-black text-slate-500" id="name-p2">Menunggu...</span>
+                </div>
+                <div id="ready-badge-p2" class="text-[9px] font-black text-success hidden items-center gap-1 bg-success/10 px-2 py-0.5 rounded-md"><svg class="icon-sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> SIAP</div>
+            </div>
+        </div>
+
+        <div class="w-full bg-white/90 border border-white rounded-[16px] p-2.5 shadow-sm flex-shrink-0">
+            <p class="text-[9px] font-black text-slate-400 uppercase mb-2 text-center tracking-widest">Pengaturan Game</p>
+
+            <div id="host-settings" class="w-full flex flex-col gap-1.5">
+                <div class="flex gap-1.5 w-full">
+                    <button class="mode-chip active py-1.5" id="lb-mode-duel" onclick="lobbyUpdate('mode','duel')">Duel</button>
+                    <button class="mode-chip py-1.5" id="lb-mode-coop" onclick="lobbyUpdate('mode','coop')">Co-op</button>
+                </div>
+                <div class="flex gap-1.5 w-full mt-1">
+                    <button class="mode-chip active py-1.5 border border-primary/20" id="lb-var-classic" onclick="lobbyUpdate('var','classic')">Mod Klasik</button>
+                    <button class="mode-chip py-1.5 border border-primary/20" id="lb-var-gravity" onclick="lobbyUpdate('var','gravity')">Mod Gravitasi</button>
+                </div>
+
+                <div id="lb-duel-opts" class="w-full flex flex-col gap-1.5 mt-1">
+                    <div class="flex gap-1.5 w-full">
+                        <button class="mode-chip active flex-col py-1.5" id="lb-sub-death" onclick="lobbyUpdate('sub','death')">
+                            <span>Survival</span><span class="text-[7px] font-normal opacity-70">Penuh Kalah</span>
+                        </button>
+                        <button class="mode-chip flex-col py-1.5" id="lb-sub-time" onclick="lobbyUpdate('sub','time')">
+                            <span>Waktu</span><span class="text-[7px] font-normal opacity-70">Skor Tinggi</span>
+                        </button>
+                    </div>
+                    <div class="flex gap-1.5 w-full" id="lb-time-opts" style="display:none">
+                        <button class="mode-chip active py-1.5" id="lb-dur-60" onclick="lobbyUpdate('dur',60)">1 Min</button>
+                        <button class="mode-chip py-1.5" id="lb-dur-120" onclick="lobbyUpdate('dur',120)">2 Min</button>
+                        <button class="mode-chip py-1.5" id="lb-dur-180" onclick="lobbyUpdate('dur',180)">3 Min</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="joiner-info" class="w-full hidden text-center py-1">
+                <span class="text-sm font-black text-slate-700" id="ji-mode">Duel - Survival</span><br>
+                <span class="text-[11px] font-bold text-primary mt-0.5 block mode-label-glow w-max mx-auto" id="ji-var">Mod Klasik</span>
+                <span class="text-[9px] font-bold text-slate-500 mt-1 block" id="ji-dur">Tanpa Batas Waktu</span>
+                <span class="text-[8px] font-bold text-slate-400 mt-3 block uppercase tracking-widest animate-pulse">Menunggu host...</span>
+            </div>
+        </div>
+
+        <div id="btn-ready-wrap" class="w-full hidden shrink-0 pt-1">
+            <button id="btn-ready" onclick="window.toggleReady()" class="btn-3d btn-ready py-2.5">SIAP MAIN</button>
+        </div>
+
+        <button id="btn-start-lobby" onclick="window.startLobbyGame()" class="btn-3d btn-start opacity-50 pointer-events-none hidden py-2.5 shrink-0 w-full mt-1">
+            MULAI GAME
+        </button>
+    </div>
+</div>
+
+<!-- ===== SCREEN 3: GAME ===== -->
+<div id="screen-game" class="main-wrapper screen-hidden">
+    <div class="game-wrapper">
+        
+        <div class="w-full relative flex items-center justify-between shrink-0 z-10 bg-white/70 backdrop-blur-md px-3 py-2 rounded-[14px] border border-white shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+            <button onclick="window.quitGame()" class="btn-back relative z-10 w-8 h-8 !border-0 !shadow-none !bg-slate-100"><svg class="icon-svg"><path d="m15 18-6-6 6-6"/></svg></button>
+            <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center w-3/5 pointer-events-none z-0">
+                <span class="text-[7px] uppercase font-bold text-slate-400 tracking-widest text-center" id="info-label-1">Solo</span>
+                <span class="text-xs font-black text-slate-800 leading-none truncate w-full text-center mt-0.5" id="info-val-1">Kubik</span>
+            </div>
+            <div class="flex items-center gap-1.5 relative z-10">
+                <div id="timer-display" class="hidden flex-col items-end">
+                    <span class="text-[7px] font-bold text-slate-400 uppercase tracking-widest">Waktu</span>
+                    <span id="timer-text" class="text-base font-black text-primary leading-none">0:00</span>
+                </div>
+                <div id="solo-score-box" class="flex flex-col items-end">
+                    <span class="text-[7px] font-bold text-slate-400 uppercase tracking-widest">Skor</span>
+                    <span id="score-display" class="text-base font-black text-primary leading-none">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full flex flex-col gap-1.5 shrink-0 z-10">
+            <div id="session-score-pill" class="session-score-pill hidden mx-auto w-max">
+                <span id="ss-label" class="text-slate-400 uppercase tracking-wider text-[8px]">SKOR SESI</span>
+                <div class="flex items-center gap-1.5 font-black text-[10px]">
+                    <span class="text-primary" id="ss-p1">0</span>
+                    <span class="text-slate-300">-</span>
+                    <span class="text-danger" id="ss-p2">0</span>
+                </div>
+            </div>
+
+            <div id="duel-scoreboard" class="hidden duel-vs-board w-full">
+                <div class="flex flex-col items-start w-[35%]">
+                    <span class="text-[7px] text-slate-400 font-bold truncate w-full uppercase tracking-wider" id="p1-name">Kamu</span>
+                    <span class="text-base font-black text-slate-600 leading-none mt-0.5 transition-colors duration-300" id="p1-score">0</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-black text-primary" id="ds-p1">0</span>
+                    <div class="bg-slate-100 text-slate-400 text-[7px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider border border-slate-200">VS</div>
+                    <span class="text-[11px] font-black text-danger" id="ds-p2">0</span>
+                </div>
+                <div class="flex flex-col items-end w-[35%] text-right">
+                    <span class="text-[7px] text-slate-400 font-bold truncate w-full uppercase tracking-wider" id="p2-name">Lawan</span>
+                    <span class="text-base font-black text-slate-600 leading-none mt-0.5 transition-colors duration-300" id="p2-score">0</span>
+                </div>
+            </div>
+
+            <div id="partner-header" class="hidden partner-dashboard">
+                <div class="flex flex-col items-start justify-center">
+                    <span class="text-[7px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                        Blok <span id="partner-label-name">Partner</span>
+                        <span id="coop-best-badge" class="ml-1.5 text-[6px] bg-primary/10 text-primary px-1.5 py-0.5 rounded uppercase font-black">BEST: 0</span>
+                    </span>
+                    <span id="status-badge" class="mt-0.5"></span>
+                </div>
+                <div class="partner-mini-tray" id="partner-tray">
+                    <div id="pt-0"></div><div id="pt-1"></div><div id="pt-2"></div>
+                </div>
+            </div>
+            
+            <div id="timer-bar-outer" class="hidden w-full"><div id="timer-bar-inner" style="width:100%"></div></div>
+
+            <div class="w-full flex justify-between items-center px-1" style="min-height:16px" id="streak-container">
+                <span id="streak-indicator" class="text-[9px] font-black text-danger opacity-0 transition-opacity flex items-center gap-1 tracking-wide">
+                    <svg class="icon-sm w-2.5 h-2.5" viewBox="0 0 24 24"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.381z"/></svg>
+                    <span id="streak-text">2x Combo</span>
+                </span>
+                <div class="flex items-center gap-2">
+                    <span id="status-badge-solo" class="hidden text-[7px] font-bold text-amber-600 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded-[6px] uppercase tracking-wider">Penuh!</span>
+                    <button id="btn-reroll" onclick="useReroll()" class="btn-reroll" title="Tukar Blok">
+                        <svg class="icon-sm w-3 h-3" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21v-5h5"/></svg>
+                        Tukar <span id="reroll-count" class="bg-primary text-white px-1 rounded ml-0.5">1</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="board-wrapper">
+            <div id="board" class="board-container">
+                <div id="grid" class="grid-bg"></div>
+                <div id="ghost-container"></div>
+            </div>
+        </div>
+
+        <div class="w-full flex flex-col items-center justify-center shrink-0 z-10 relative">
+            <div class="tray-container w-full" id="tray">
+                <div id="tray-overlay" class="absolute inset-0 bg-white/75 backdrop-blur-[2px] rounded-[16px] flex flex-col items-center justify-center z-20 hidden border border-white">
+                    <span id="tray-overlay-text" class="text-[11px] font-black text-primary uppercase tracking-widest animate-pulse drop-shadow-sm">Tunggu Partner...</span>
+                </div>
+                <div class="shape-slot" id="slot-0"></div>
+                <div class="shape-slot" id="slot-1"></div>
+                <div class="shape-slot" id="slot-2"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== GAME OVER MODAL ===== -->
+<div id="status-modal" class="modal-overlay">
+    <div class="modal-content">
+        <h2 id="modal-title" class="text-xl font-black mb-1 text-slate-800">GAME OVER</h2>
+        <p id="modal-desc" class="text-[9px] font-bold text-slate-500 mb-4 whitespace-pre-line uppercase tracking-widest">Papan Penuh!</p>
+        
+        <div class="bg-slate-50 rounded-[14px] py-3 mb-4 border border-slate-100">
+            <div class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1" id="modal-score-label">Skor Akhir</div>
+            <div id="final-score" class="text-4xl font-black text-primary leading-none">0</div>
+        </div>
+        
+        <div id="final-best" class="text-[8px] font-black text-amber-500 mb-3 hidden flex items-center justify-center gap-1 bg-amber-50 py-1.5 rounded-[10px] uppercase tracking-widest">
+            Rekor Baru!
+        </div>
+        
+        <div id="host-actions" class="flex flex-col gap-1.5 w-full hidden">
+            <button id="btn-play-again" onclick="window.handlePlayAgain()" class="btn-3d btn-start" style="font-size:0.8rem; padding: 0.8rem;">MAIN LAGI</button>
+            <button id="btn-back-lobby" onclick="window.backToLobby()" class="btn-3d btn-host" style="font-size:0.8rem; padding: 0.8rem;">KE LOBBY</button>
+        </div>
+
+        <div id="joiner-waiting-action" class="hidden flex flex-col items-center justify-center py-3 bg-primary/5 rounded-xl w-full border border-primary/20 mb-2">
+            <div class="loader-spinner !w-5 !h-5 !border-2 !border-primary/30 !border-t-primary mb-1 !m-0"></div>
+            <span class="text-[8px] font-black text-primary uppercase tracking-widest mt-1">Tunggu Keputusan Host...</span>
+        </div>
+
+        <button onclick="window.quitGame()" class="btn-3d btn-cancel mt-1 w-full" style="font-size:0.8rem; padding: 0.8rem;">KELUAR GAME</button>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG & IDENTITY
+// ============================================================
+const ABLY_API_KEY = "4opURQ.FVPiqg:z5W8zQxWoBNlXmlAXvOv4Bz1bmn_ISnFucJGpjFijS8";
+let playerId = localStorage.getItem('kbk_uuid') || crypto.randomUUID();
+localStorage.setItem('kbk_uuid', playerId);
+let playerName = localStorage.getItem('kbk_name') || ("Pemain" + Math.floor(Math.random()*99));
+let localBestScore = parseInt(localStorage.getItem('kbk_best')) || 0;
+
+document.getElementById('player-name').value = playerName;
+document.getElementById('my-best-score').innerText = localBestScore;
+
+let ably=null, roomChannel=null;
+
+// GAME STATE
+let game = {
+    mode: 'solo', duelSubmode: 'death', duelDuration: 60, duelVariant: 'classic', 
+    role: 'host', roomId: '', opName: '',
+    boardSize: 10, board: [], score: 0, opScore: 0,
+    shapes: [null,null,null], partnerShapes: [null,null,null],
+    streak: 0, isMyTurn: true, timerInterval: null, timeLeft: 0, 
+    isOver: false, isGameStarted: false,
+    isReady: false, opReady: false,
+    myReplayReady: false, opReplayReady: false,
+    pendingJoin: false,
+    sessionWins: 0, sessionOpWins: 0, sessionCoopBest: 0,
+    rerolls: 1 
+};
+
+const UI = { board: document.getElementById('board'), grid: document.getElementById('grid'), ghost: document.getElementById('ghost-container'), tray: document.getElementById('tray') };
+
+// ============================================================
+// UTILS & AUDIO & UI
+// ============================================================
+const SCREENS = ['screen-menu','screen-lobby','screen-game'];
+function switchScreen(id) {
+    SCREENS.forEach(sid => { const el=document.getElementById(sid); if(el) el.classList.add('screen-hidden'); });
+    document.getElementById(id).classList.remove('screen-hidden');
+    closeModal('status-modal');
+    if(id === 'screen-game') setTimeout(() => { drag.cellW = getCellSize(); }, 50);
+}
+window.showMenu = () => { cleanupMultiplayer(); switchScreen('screen-menu'); };
+
+let toastTimer = null;
+window.showToast = (msg, dur=3000) => {
+    const t = document.getElementById('toast'); t.innerText = msg; t.classList.add('show');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), dur);
+};
+
+function showLoading(text) { document.getElementById('loading-text').innerText = text; document.getElementById('global-loading').classList.add('show'); }
+function hideLoading() { document.getElementById('global-loading').classList.remove('show'); }
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function vibrate(ms) { if(navigator.vibrate) navigator.vibrate(ms); }
+
+let actx;
+function initAudioContext() {
+    if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume();
+}
+function playSfx(type) {
+    if(!actx) return; if(actx.state==='suspended') actx.resume();
+    try {
+        const osc=actx.createOscillator(), gain=actx.createGain(); osc.connect(gain); gain.connect(actx.destination); const now=actx.currentTime;
+        if(type==='place'){osc.type='sine';osc.frequency.setValueAtTime(480,now);osc.frequency.exponentialRampToValueAtTime(240,now+0.1);gain.gain.setValueAtTime(0.28,now);gain.gain.exponentialRampToValueAtTime(0.01,now+0.1);osc.start(now);osc.stop(now+0.1);}
+        else if(type==='clear'){osc.type='square';osc.frequency.setValueAtTime(200,now);osc.frequency.setValueAtTime(380,now+0.1);osc.frequency.setValueAtTime(650,now+0.2);gain.gain.setValueAtTime(0.15,now);gain.gain.linearRampToValueAtTime(0,now+0.3);osc.start(now);osc.stop(now+0.3);}
+        else if(type==='bingo'){osc.type='triangle';osc.frequency.setValueAtTime(650,now);osc.frequency.setValueAtTime(1000,now+0.1);osc.frequency.setValueAtTime(1400,now+0.2);gain.gain.setValueAtTime(0.3,now);gain.gain.linearRampToValueAtTime(0,now+0.5);osc.start(now);osc.stop(now+0.5);}
+        else if(type==='fail'){osc.type='sawtooth';osc.frequency.setValueAtTime(200,now);osc.frequency.linearRampToValueAtTime(50,now+0.5);gain.gain.setValueAtTime(0.22,now);gain.gain.linearRampToValueAtTime(0,now+0.5);osc.start(now);osc.stop(now+0.5);}
+    }catch(e){}
+}
+
+const STATUS_POOLS = { stuck_self:["Giliran temanmu!","Tunggu partner jalan"], stuck_partner:["Bantu temanmu!","Buka jalan partner!"], cant_place:["Tidak muat!","Cari posisi pas."], time_low:["Waktu Mepet!","Ayo Cepat!!"], waiting:["Menunggu...","Giliran teman..."] };
+let statusTimeout = null;
+function showStatus(key, type='warn') {
+    const badge = document.getElementById('status-badge'), badgeSolo = document.getElementById('status-badge-solo');
+    const text = STATUS_POOLS[key][Math.floor(Math.random()*STATUS_POOLS[key].length)];
+    if(game.mode === 'coop') { badge.innerText = text; badge.className = 'show' + (type==='info'?' info':''); } else { badgeSolo.innerText = text; badgeSolo.classList.remove('hidden'); }
+    if(statusTimeout) clearTimeout(statusTimeout);
+}
+function hideStatus(delay=0) {
+    if(statusTimeout) clearTimeout(statusTimeout);
+    statusTimeout = setTimeout(() => { document.getElementById('status-badge').classList.remove('show'); document.getElementById('status-badge-solo').classList.add('hidden'); }, delay);
+}
+
+// ============================================================
+// PWA LOGIC
+// ============================================================
+let deferredPrompt;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.navigator.standalone;
+
+if(isStandalone) {
+    document.getElementById('install-hook').classList.add('hidden');
+} else {
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault(); deferredPrompt = e;
+        document.getElementById('install-hook').classList.remove('hidden');
+    });
+}
+window.installPWA = async () => {
+    if (deferredPrompt) {
+        deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') { document.getElementById('install-hook').classList.add('hidden'); }
+        deferredPrompt = null;
+    }
+};
+
+// ============================================================
+// SHAPES LOGIC (SMART RNG)
+// ============================================================
+const SHAPES_DB = [
+    {grid:[[1]],c:'color-0'},{grid:[[1,1]],c:'color-1'},{grid:[[1],[1]],c:'color-1'},
+    {grid:[[1,1,1]],c:'color-1'},{grid:[[1],[1],[1]],c:'color-1'},
+    {grid:[[1,1,1,1]],c:'color-2'},{grid:[[1],[1],[1],[1]],c:'color-2'},
+    {grid:[[1,1],[1,1]],c:'color-3'},{grid:[[1,1,1],[1,1,1],[1,1,1]],c:'color-0'},
+    {grid:[[1,0],[1,1]],c:'color-4'},{grid:[[0,1],[1,1]],c:'color-4'},{grid:[[1,1],[1,0]],c:'color-4'},{grid:[[1,1],[0,1]],c:'color-4'},
+    {grid:[[1,0],[1,0],[1,1]],c:'color-5'},{grid:[[0,1],[0,1],[1,1]],c:'color-5'},
+    {grid:[[1,1],[1,0],[1,0]],c:'color-5'},{grid:[[1,1],[0,1],[0,1]],c:'color-5'},
+    {grid:[[1,1,1],[1,0,0]],c:'color-5'},{grid:[[1,1,1],[0,0,1]],c:'color-5'},
+    {grid:[[1,0,0],[1,1,1]],c:'color-5'},{grid:[[0,0,1],[1,1,1]],c:'color-5'},
+    {grid:[[1,1,1],[0,1,0]],c:'color-6'},{grid:[[0,1,0],[1,1,1]],c:'color-6'},
+    {grid:[[1,0],[1,1],[1,0]],c:'color-6'},{grid:[[0,1],[1,1],[0,1]],c:'color-6'},
+    {grid:[[1,1,0],[0,1,1]],c:'color-3'},{grid:[[0,1,1],[1,1,0]],c:'color-3'},
+    {grid:[[1,0],[1,1],[0,1]],c:'color-3'},{grid:[[0,1],[1,1],[1,0]],c:'color-3'}
+];
+
+function getRandShapes(n) { 
+    const result = []; const usedStrs = new Set();
+    let loops = 0;
+    while(result.length < n && loops < 100) {
+        const shape = SHAPES_DB[Math.floor(Math.random() * SHAPES_DB.length)];
+        const str = JSON.stringify(shape.grid);
+        if(!usedStrs.has(str)) { usedStrs.add(str); result.push(JSON.parse(JSON.stringify(shape))); }
+        loops++;
+    }
+    return result; 
+}
+
+window.useReroll = () => {
+    if(game.rerolls > 0 && !game.isOver && game.isMyTurn) {
+        game.rerolls--; updateRerollUI(); game.shapes = getRandShapes(3); renderTray(true); playSfx('place');
+        if(game.mode === 'coop' && roomChannel) { roomChannel.publish('SYNC_STATE', getHostStatePayload()); }
+    }
+};
+function updateRerollUI() {
+    const btn = document.getElementById('btn-reroll'); document.getElementById('reroll-count').innerText = game.rerolls;
+    if(game.rerolls <= 0) { btn.disabled = true; } else { btn.disabled = false; }
+}
+function awardReroll() {
+    if(game.rerolls < 3) { game.rerolls++; updateRerollUI(); showFloatingText("1X TUKAR!"); }
+}
+
+// ============================================================
+// MENU MULTIPLAYER UI
+// ============================================================
+window.saveName = () => { const n = document.getElementById('player-name').value.trim(); if(n) { playerName = n; localStorage.setItem('kbk_name', n); } };
+window.copyRoomCode = () => { const code = game.roomId; if(navigator.clipboard) { navigator.clipboard.writeText(code).then(()=>showToast('Kode disalin: ' + code)); } else { showToast('Kode: ' + code); } };
+window.openJoinModal = () => { initAudioContext(); document.getElementById('room-code-input').value = ''; openModal('join-modal'); setTimeout(() => document.getElementById('room-code-input').focus(), 100); };
+window.closeJoinModal = () => { closeModal('join-modal'); };
+
+// ============================================================
+// MULTIPLAYER LOBBY SYSTEM
+// ============================================================
+function generateRoomCode() { const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; return Array(4).fill(0).map(()=>chars[Math.floor(Math.random()*chars.length)]).join(''); }
+
+function initAblyAsync() {
+    return new Promise((resolve, reject) => {
+        if(ably && ably.connection.state === 'connected') return resolve();
+        try {
+            ably = new Ably.Realtime({ key: ABLY_API_KEY, clientId: playerId, echoMessages: false });
+            ably.connection.once('connected', () => resolve());
+            ably.connection.once('failed', (err) => reject(err));
+            ably.connection.on('disconnected', () => { if(game.isGameStarted) showToast("Koneksi terputus..."); });
+        } catch(e) { reject(e); }
+    });
+}
+
+function cleanupMultiplayer() {
+    if(roomChannel) { try{roomChannel.unsubscribe(); roomChannel.detach();}catch(_){} roomChannel = null; }
+    game.isGameStarted = false; game.isReady = false; game.opReady = false; game.pendingJoin = false;
+    game.sessionWins = 0; game.sessionOpWins = 0; game.sessionCoopBest = 0; 
+}
+
+// ---- HOST FLOW ----
+window.doHostLobby = () => {
+    initAudioContext(); if(document.getElementById('player-name').value.trim() === '') return showToast('Isi nama dulu!');
+    showLoading("Membuat Room..."); cleanupMultiplayer();
+
+    initAblyAsync().then(() => {
+        game.role = 'host'; game.mode = 'duel'; game.duelSubmode = 'death'; game.duelDuration = 60; game.duelVariant = 'classic';
+        game.opName = ''; game.isReady = false; game.opReady = false; game.roomId = generateRoomCode();
+        roomChannel = ably.channels.get('kbk-room-' + game.roomId);
+        
+        roomChannel.attach((err) => {
+            hideLoading();
+            if(err) { showToast('Gagal membuat room!'); return; }
+            roomChannel.subscribe(handleLobbyMsg);
+            switchScreen('screen-lobby'); updateLobbyUI();
+        });
+    }).catch(err => { hideLoading(); showToast('Koneksi gagal. Cek internetmu.'); });
+};
+
+// ---- JOIN FLOW ----
+let joinTimeoutTimer = null;
+window.submitJoin = () => {
+    const raw = document.getElementById('room-code-input').value.trim().toUpperCase();
+    if(raw.length !== 4) { showToast('Kode harus 4 huruf!'); return; }
+    if(document.getElementById('player-name').value.trim() === '') return showToast('Isi nama dulu!');
+    
+    closeModal('join-modal'); showLoading("Mencari Room..."); cleanupMultiplayer();
+
+    initAblyAsync().then(() => {
+        game.role = 'joiner'; game.roomId = raw; game.opName = ''; game.isReady = false; game.opReady = false; game.pendingJoin = true;
+        roomChannel = ably.channels.get('kbk-room-' + game.roomId);
+        
+        roomChannel.attach((err) => {
+            if(err) { hideLoading(); showToast('Gagal terhubung ke channel!'); return; }
+            roomChannel.subscribe(handleLobbyMsg); roomChannel.publish('JOIN_REQ', { name: playerName, id: playerId });
+            
+            if(joinTimeoutTimer) clearTimeout(joinTimeoutTimer);
+            joinTimeoutTimer = setTimeout(() => { if(game.pendingJoin) { game.pendingJoin = false; hideLoading(); showToast('Room tidak ditemukan/Host tidak merespon.'); cleanupMultiplayer(); } }, 6000);
+        });
+    }).catch(err => { hideLoading(); showToast('Koneksi gagal. Cek internetmu.'); });
+};
+
+window.leaveLobby = () => { if(roomChannel) { try{ roomChannel.publish('LEAVE_LOBBY', { name: playerName, id: playerId }); }catch(_){} } cleanupMultiplayer(); switchScreen('screen-menu'); };
+
+function goToLobbyReset() {
+    game.isGameStarted = false; game.isReady = false; game.opReady = false; 
+    const btn = document.getElementById('btn-ready');
+    btn.classList.remove('is-ready'); btn.innerText = 'SIAP MAIN';
+    updateLobbyUI(); switchScreen('screen-lobby');
+}
+
+// ---- READY SYSTEM ----
+window.toggleReady = () => {
+    game.isReady = !game.isReady; const btn = document.getElementById('btn-ready');
+    if(game.isReady) { btn.classList.add('is-ready'); btn.innerText = 'BATAL SIAP'; } 
+    else { btn.classList.remove('is-ready'); btn.innerText = 'SIAP MAIN'; }
+    document.getElementById('ready-badge-p2').classList.toggle('hidden', !game.isReady); document.getElementById('ready-badge-p2').classList.toggle('flex', game.isReady);
+    document.getElementById('card-p2').classList.toggle('ready-glow', game.isReady);
+    roomChannel.publish('READY_STATE', { ready: game.isReady, id: playerId });
+    checkHostCanStart();
+};
+
+function checkHostCanStart() {
+    if(game.role !== 'host') return; const isFull = game.opName !== ''; const btn = document.getElementById('btn-start-lobby');
+    if(isFull && game.opReady) { btn.classList.remove('opacity-50','pointer-events-none'); } else { btn.classList.add('opacity-50','pointer-events-none'); }
+}
+
+// ---- LOBBY MESSAGING ----
+function handleLobbyMsg(msg) {
+    if(msg.clientId === playerId) return;
+    const d = msg.data;
+
+    if(!game.isGameStarted) {
+        if(game.role === 'host' && msg.name === 'JOIN_REQ') {
+            if(game.opName !== '') { roomChannel.publish('JOIN_REJECT', { reason: 'Penuh', targetId: d.id }); return; }
+            game.opName = d.name; game.opReady = false; updateLobbyUI();
+            roomChannel.publish('LOBBY_STATE', { hostName: playerName, mode: game.mode, sub: game.duelSubmode, dur: game.duelDuration, var: game.duelVariant, accepted: true, targetId: d.id });
+        }
+        else if(game.role === 'joiner' && msg.name === 'LOBBY_STATE') {
+            if(game.pendingJoin) {
+                clearTimeout(joinTimeoutTimer); game.pendingJoin = false; hideLoading();
+                if(!d.accepted) { showToast('Gagal masuk room'); cleanupMultiplayer(); return; }
+                game.opName = d.hostName; game.mode = d.mode; game.duelSubmode = d.sub; game.duelDuration = d.dur; game.duelVariant = d.var || 'classic';
+                switchScreen('screen-lobby'); updateLobbyUI();
+            } else if (!game.pendingJoin && game.opName !== '') { game.mode = d.mode; game.duelSubmode = d.sub; game.duelDuration = d.dur; game.duelVariant = d.var || 'classic'; updateLobbyUI(); }
+        }
+        else if(game.role === 'joiner' && msg.name === 'LOBBY_UPDATE') { game.mode = d.mode; game.duelSubmode = d.sub; game.duelDuration = d.dur; game.duelVariant = d.var || 'classic'; updateLobbyUI(); }
+        else if(msg.name === 'JOIN_REJECT' && game.pendingJoin) { clearTimeout(joinTimeoutTimer); game.pendingJoin = false; hideLoading(); showToast('Room penuh! Coba lagi.'); cleanupMultiplayer(); }
+        else if(msg.name === 'LEAVE_LOBBY' || msg.name === 'LEAVE') {
+            if(game.role === 'host') { 
+                game.opName = ''; game.opReady = false; game.sessionWins=0; game.sessionOpWins=0; game.sessionCoopBest=0; 
+                updateLobbyUI(); checkHostCanStart(); showToast((d.name || 'Pemain') + ' keluar.'); 
+            } else { showToast('Host membubarkan room.'); window.leaveLobby(); }
+        }
+        else if(game.role === 'host' && msg.name === 'READY_STATE') {
+            game.opReady = d.ready; document.getElementById('ready-badge-p2').classList.toggle('hidden', !d.ready); document.getElementById('ready-badge-p2').classList.toggle('flex', d.ready); document.getElementById('card-p2').classList.toggle('ready-glow', d.ready); checkHostCanStart();
+        }
+        else if(msg.name === 'START_GAME') { game.mode = d.mode; game.duelSubmode = d.sub; game.duelDuration = d.dur; game.duelVariant = d.var || 'classic'; startGameNetwork(); }
+    } else {
+        // IN-GAME messages
+        if(msg.name === 'LEAVE' || msg.name === 'LEAVE_LOBBY') {
+            if(!game.isOver) {
+                stopTimer();
+                if(game.role === 'host') {
+                    game.opName = ''; 
+                    if(game.mode === 'duel') { game.sessionWins++; triggerGameOver('Lawan keluar.\nKamu Menang Otomatis! 🎉', true); } else triggerGameOver('Anggota keluar.\nPermainan dibatalkan.');
+                } else {
+                    triggerGameOver('Host keluar dari room.\nSelesai.'); window.leaveLobby();
+                }
+            } else {
+                if(game.role === 'host') game.opName = ''; 
+            }
+        }
+        if(msg.name === 'HOST_PLAY_AGAIN') { startGameNetwork(); }
+        if(msg.name === 'HOST_BACK_LOBBY') { goToLobbyReset(); }
+
+        if(game.mode === 'duel') {
+            if(msg.name === 'DUEL_SCORE') { game.opScore = d.score; updateScoreUI(); }
+            if(msg.name === 'DUEL_DEATH' && !game.isOver) { stopTimer(); game.sessionWins++; triggerGameOver('Papan Lawan Penuh!\nKamu Menang! 🏆', true); }
+            if(msg.name === 'TIME_UP' && !game.isOver) { stopTimer(); game.opScore = d.score; resolveTimeAttack(game.score, d.score, false); }
+        }
+        if(game.mode === 'coop') {
+            if(msg.name === 'DRAG_MOVE') renderGhostBlock(d.shape, d.r, d.c);
+            if(msg.name === 'DRAG_END') clearGhostBlock();
+            if(msg.name === 'SYNC_STATE') syncCoopState(d);
+            if(msg.name === 'GAME_OVER') { if(d.score > game.sessionCoopBest) game.sessionCoopBest = d.score; triggerGameOver('Tim Kehabisan Celah!'); }
+            if(game.role === 'host' && msg.name === 'REQ_PLACE') {
+                if(canPlaceShape(d.shape.grid, d.r, d.c)) { let idx = game.partnerShapes.findIndex(s => s && JSON.stringify(s.grid) === JSON.stringify(d.shape.grid)); if(idx !== -1) game.partnerShapes[idx] = null; processTurnCoop(d.shape, d.r, d.c); } else { roomChannel.publish('SYNC_STATE', getHostStatePayload()); }
+            }
+        }
+    }
+}
+
+// HOST CONTROLS IN LOBBY
+window.lobbyUpdate = (key, val) => {
+    if(game.role !== 'host') return;
+    if(key === 'mode') game.mode = val; if(key === 'sub') game.duelSubmode = val; if(key === 'dur') game.duelDuration = val; if(key === 'var') game.duelVariant = val;
+    updateLobbyUI(); if(game.opName) roomChannel.publish('LOBBY_UPDATE', { mode: game.mode, sub: game.duelSubmode, dur: game.duelDuration, var: game.duelVariant });
+};
+
+function updateLobbyUI() {
+    document.getElementById('lobby-id-text').innerText = game.roomId;
+    const isFull = game.opName !== ''; const isHost = game.role === 'host';
+
+    if(isHost) {
+        document.getElementById('name-p1').innerText = playerName; 
+        document.getElementById('name-p2').innerText = isFull ? game.opName : 'Tunggu...'; 
+    } else {
+        document.getElementById('name-p1').innerText = game.opName;
+        document.getElementById('name-p2').innerText = playerName;
+    }
+    
+    const badgeP2 = document.getElementById('ready-badge-p2');
+    const iconP2 = document.getElementById('icon-p2');
+
+    if(isFull) {
+        document.getElementById('card-p2').classList.remove('waiting');
+        iconP2.classList.remove('bg-slate-200','text-slate-500'); iconP2.classList.add('bg-danger','text-white');
+        
+        if(isHost) { badgeP2.classList.toggle('hidden', !game.opReady); badgeP2.classList.toggle('flex', game.opReady); document.getElementById('card-p2').classList.toggle('ready-glow', game.opReady); } 
+        else { badgeP2.classList.toggle('hidden', !game.isReady); badgeP2.classList.toggle('flex', game.isReady); document.getElementById('card-p2').classList.toggle('ready-glow', game.isReady); }
+    } else {
+        document.getElementById('card-p2').classList.add('waiting'); document.getElementById('card-p2').classList.remove('ready-glow');
+        iconP2.classList.add('bg-slate-200','text-slate-500'); iconP2.classList.remove('bg-danger','text-white');
+        badgeP2.classList.add('hidden'); badgeP2.classList.remove('flex');
+    }
+
+    document.getElementById('host-settings').classList.toggle('hidden', !isHost); document.getElementById('joiner-info').classList.toggle('hidden', isHost);
+    document.getElementById('btn-start-lobby').classList.toggle('hidden', !isHost); document.getElementById('btn-ready-wrap').classList.toggle('hidden', isHost);
+
+    if(isHost) {
+        document.getElementById('lb-mode-duel').className = 'mode-chip ' + (game.mode==='duel'?'active':''); document.getElementById('lb-mode-coop').className = 'mode-chip ' + (game.mode==='coop'?'active':'');
+        document.getElementById('lb-var-classic').className = 'mode-chip border border-primary/20 py-1.5 ' + (game.duelVariant==='classic'?'active':''); document.getElementById('lb-var-gravity').className = 'mode-chip border border-primary/20 py-1.5 ' + (game.duelVariant==='gravity'?'active':'');
+        document.getElementById('lb-duel-opts').style.display = game.mode==='duel' ? 'flex' : 'none';
+        document.getElementById('lb-var-classic').parentElement.style.display = game.mode==='duel' ? 'flex' : 'none';
+        
+        document.getElementById('lb-sub-death').className = 'mode-chip flex-col py-1.5 ' + (game.duelSubmode==='death'?'active':''); document.getElementById('lb-sub-time').className = 'mode-chip flex-col py-1.5 ' + (game.duelSubmode==='time'?'active':'');
+        document.getElementById('lb-time-opts').style.display = game.duelSubmode==='time' ? 'flex' : 'none';
+        [60,120,180].forEach(d => document.getElementById(`lb-dur-${d}`).className = 'mode-chip py-1.5 '+(game.duelDuration===d?'active':''));
+        checkHostCanStart();
+    } else {
+        document.getElementById('btn-ready-wrap').classList.toggle('hidden', !isFull);
+        let modeText = game.mode==='duel' ? 'Duel' : 'Co-op'; if(game.mode==='duel') modeText += game.duelSubmode==='death' ? ' · Survival' : ' · Waktu';
+        document.getElementById('ji-mode').innerText = modeText; 
+        document.getElementById('ji-var').innerText = game.duelVariant === 'gravity' ? 'Mod Gravitasi' : 'Mod Klasik';
+        document.getElementById('ji-var').style.display = game.mode==='duel' ? 'block' : 'none';
+        document.getElementById('ji-dur').innerText = (game.mode==='duel' && game.duelSubmode==='time') ? (game.duelDuration/60)+' Menit' : 'Tanpa Batas Waktu';
+    }
+}
+
+window.startLobbyGame = () => { if(game.role !== 'host' || game.opName === '' || !game.opReady) return; roomChannel.publish('START_GAME', { mode: game.mode, sub: game.duelSubmode, dur: game.duelDuration, var: game.duelVariant }); startGameNetwork(); };
+
+function startGameNetwork() {
+    game.isGameStarted=true; game.score=0; game.streak=0; game.isOver=false; game.opScore=0; game.rerolls=1; updateRerollUI();
+    
+    document.getElementById('p1-name').innerText = playerName; 
+    document.getElementById('p2-name').innerText = game.opName || 'Lawan';
+    
+    document.getElementById('p1-score').innerText = '0'; document.getElementById('p2-score').innerText = '0';
+    document.getElementById('p1-score').className = "text-base font-black text-slate-600 leading-none mt-0.5 transition-colors duration-300";
+    document.getElementById('p2-score').className = "text-base font-black text-slate-600 leading-none mt-0.5 transition-colors duration-300";
+
+    if(game.mode==='duel') {
+        game.shapes=getRandShapes(3);
+        let titleText = game.duelSubmode==='time'?'Waktu':'Survival';
+        if(game.duelVariant === 'gravity') titleText += " (Gravitasi)";
+        
+        document.getElementById('info-label-1').innerText = titleText; 
+        document.getElementById('info-val-1').innerText="Duel Multi";
+        
+        document.getElementById('partner-header').classList.add('hidden'); document.getElementById('solo-score-box').classList.add('hidden'); 
+        document.getElementById('duel-scoreboard').classList.remove('hidden');
+        
+        document.getElementById('ds-p1').innerText = game.sessionWins; document.getElementById('ds-p2').innerText = game.sessionOpWins;
+        initBoard(); renderTray(true); hideStatus(); updateScoreUI(); updateStreakUI(); switchScreen('screen-game');
+        if(game.duelSubmode==='time') startTimer(game.duelDuration); else { document.getElementById('timer-display').style.display='none'; document.getElementById('timer-bar-outer').classList.add('hidden'); }
+    } else if(game.mode==='coop') {
+        document.getElementById('info-label-1').innerText='Co-op'; document.getElementById('info-val-1').innerText=game.role==='host'?playerName+' (Host)':playerName+' (Anggota)';
+        document.getElementById('partner-header').classList.remove('hidden'); document.getElementById('duel-scoreboard').classList.add('hidden'); document.getElementById('solo-score-box').classList.remove('hidden');
+        document.getElementById('timer-display').style.display='none'; document.getElementById('timer-bar-outer').classList.add('hidden');
+        
+        document.getElementById('partner-label-name').innerText = game.opName || "Lawan";
+        document.getElementById('coop-best-badge').innerText = "BEST: " + game.sessionCoopBest;
+        initBoard();
+        if(game.role==='host') { game.shapes=getRandShapes(3); game.partnerShapes=getRandShapes(3); game.isMyTurn=true; switchScreen('screen-game'); renderTray(true); updateScoreUI(); updateStreakUI(); roomChannel.publish('SYNC_STATE',getHostStatePayload()); } 
+        else { game.shapes=[]; game.partnerShapes=[]; switchScreen('screen-game'); }
+    }
+}
+
+// ============================================================
+// CORE GAME LOGIC
+// ============================================================
+function initBoard() {
+    game.boardSize = game.mode==='coop' ? 12 : 10; game.board = Array(game.boardSize).fill(null).map(()=>Array(game.boardSize).fill(null));
+    const g = `repeat(${game.boardSize}, 1fr)`; UI.grid.style.gridTemplateColumns = g; UI.grid.style.gridTemplateRows = g; UI.ghost.style.gridTemplateColumns = g; UI.ghost.style.gridTemplateRows = g;
+    renderBoard(); setTimeout(() => { drag.cellW = getCellSize(); }, 50);
+}
+function renderBoard() {
+    UI.grid.innerHTML = '';
+    for(let r=0;r<game.boardSize;r++) for(let c=0;c<game.boardSize;c++) { const cell=document.createElement('div'); cell.className='cell'; cell.id=`cell-${r}-${c}`; if(game.board[r][c]) cell.classList.add(game.board[r][c]); UI.grid.appendChild(cell); }
+}
+function renderTray(isNewSet = false) {
+    let myTrayCount = 0;
+    for(let i=0;i<3;i++) {
+        const slot=document.getElementById(`slot-${i}`); slot.innerHTML=''; slot.dataset.slot = i; slot.onpointerdown = handleDragStart; 
+        const shape=game.shapes[i]; if(!shape) continue;
+        myTrayCount++;
+        const el=document.createElement('div'); el.className = 'shape-mini' + (isNewSet ? ' shape-enter' : ''); 
+        el.style.gridTemplateColumns=`repeat(${shape.grid[0].length},22px)`; el.style.gridTemplateRows=`repeat(${shape.grid.length},22px)`;
+        for(let r=0;r<shape.grid.length;r++) for(let c=0;c<shape.grid[r].length;c++) { const b=document.createElement('div'); b.className='shape-cell'; if(shape.grid[r][c]) b.classList.add(shape.c); el.appendChild(b); }
+        slot.appendChild(el);
+    }
+    
+    let partnerTrayCount = 0;
+    if(game.mode==='coop') {
+        for(let i=0;i<3;i++) {
+            const ps=document.getElementById(`pt-${i}`); ps.innerHTML=''; const shape=game.partnerShapes[i]; if(!shape) continue;
+            partnerTrayCount++;
+            const mini=document.createElement('div'); mini.className = 'partner-shape-grid' + (isNewSet ? ' partner-shape-enter' : '');
+            mini.style.gridTemplateColumns=`repeat(${shape.grid[0].length},14px)`; mini.style.gridTemplateRows=`repeat(${shape.grid.length},14px)`;
+            for(let r=0;r<shape.grid.length;r++) for(let c=0;c<shape.grid[r].length;c++) { const b=document.createElement('div'); b.className='partner-shape-cell'; if(shape.grid[r][c]) b.classList.add(shape.c); else b.style.background='transparent'; mini.appendChild(b); }
+            ps.appendChild(mini);
+        }
+        
+        if(myTrayCount === 0 && partnerTrayCount > 0 && !game.isOver) { 
+            document.getElementById('tray-overlay-text').innerText = `Tunggu ${game.opName}...`;
+            document.getElementById('tray-overlay').classList.remove('hidden'); 
+        } else { document.getElementById('tray-overlay').classList.add('hidden'); }
+    } else {
+        document.getElementById('tray-overlay').classList.add('hidden');
+    }
+}
+
+// DRAG & DROP
+let drag = {active:false,id:null,clone:null,shape:null,slot:null,cellW:0,rect:null,lastR:-1,lastC:-1};
+function getCellSize() { return (UI.board.getBoundingClientRect().width - 12) / game.boardSize; }
+function getDropCell(clientX, clientY) {
+    const cw = drag.cellW; const shapeLeft = clientX - (cw * drag.shape.grid[0].length / 2); const shapeTop = (clientY - 70) - (cw * drag.shape.grid.length / 2);
+    return { row: Math.round((shapeTop - drag.rect.top - 6) / cw), col: Math.round((shapeLeft - drag.rect.left - 6) / cw) };
+}
+
+function handleDragStart(e) {
+    if(drag.active || !game.isMyTurn || game.isOver) return;
+    const slotIdx = parseInt(e.currentTarget.dataset.slot); drag.shape = game.shapes[slotIdx]; if(!drag.shape) return; 
+    e.preventDefault(); e.stopPropagation(); initAudioContext();
+    drag.active = true; drag.id = e.pointerId; drag.slot = slotIdx;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){}
+    vibrate([10]); drag.rect = UI.board.getBoundingClientRect(); drag.cellW = getCellSize();
+    const miniBlock = e.currentTarget.querySelector('.shape-mini'); if(miniBlock) miniBlock.style.opacity = '0.15';
+    const cw = drag.cellW - 2; drag.clone = document.createElement('div'); drag.clone.className = 'drag-clone';
+    drag.clone.style.gridTemplateColumns = `repeat(${drag.shape.grid[0].length},${cw}px)`; drag.clone.style.gridTemplateRows = `repeat(${drag.shape.grid.length},${cw}px)`;
+    for(let r=0;r<drag.shape.grid.length;r++) for(let c=0;c<drag.shape.grid[r].length;c++) { const b=document.createElement('div'); b.className='shape-cell'; b.style.width=`${cw}px`; b.style.height=`${cw}px`; if(drag.shape.grid[r][c]) b.classList.add(drag.shape.c); drag.clone.appendChild(b); }
+    document.body.appendChild(drag.clone); positionClone(e.clientX, e.clientY);
+    document.addEventListener('pointermove', handleDragMove, {passive:false}); document.addEventListener('pointerup', handleDragEnd); document.addEventListener('pointercancel', handleDragEnd);
+}
+function positionClone(cx, cy) {
+    if(!drag.clone) return; const cw = drag.cellW; const tx = cx - (cw * drag.shape.grid[0].length / 2); const ty = cy - 70 - (cw * drag.shape.grid.length / 2);
+    drag.clone.style.transform = `translate(${tx}px, ${ty}px)`;
+}
+function handleDragMove(e) {
+    if(e.pointerId!==drag.id || !drag.active) return; e.preventDefault(); positionClone(e.clientX, e.clientY);
+    const {row,col} = getDropCell(e.clientX, e.clientY);
+    if(row!==drag.lastR || col!==drag.lastC) {
+        drag.lastR=row; drag.lastC=col; clearHighlights(); clearGhostBlock();
+        if(row>=-2&&row<=game.boardSize&&col>=-2&&col<=game.boardSize) {
+            if(canPlaceShape(drag.shape.grid,row,col)) { vibrate([15]); renderGhostBlock(drag.shape, row, col); } else { highlightCells(drag.shape.grid,row,col,false); }
+            if(game.mode==='coop'&&roomChannel) roomChannel.publish('DRAG_MOVE',{r:row,c:col,shape:drag.shape});
+        } else if(game.mode==='coop'&&roomChannel) { roomChannel.publish('DRAG_END',{}); }
+    }
+}
+function handleDragEnd(e) {
+    if(e.pointerId!==drag.id) return;
+    document.removeEventListener('pointermove', handleDragMove); document.removeEventListener('pointerup', handleDragEnd); document.removeEventListener('pointercancel', handleDragEnd);
+    const {row,col} = getDropCell(e.clientX, e.clientY); clearHighlights(); clearGhostBlock();
+    if(game.mode==='coop'&&roomChannel) roomChannel.publish('DRAG_END',{});
+    let placed=false;
+    if(!game.isOver && canPlaceShape(drag.shape.grid,row,col)) {
+        placed=true; vibrate([25]); playSfx('place');
+        if(game.mode==='coop') {
+            game.isMyTurn=false; game.shapes[drag.slot]=null; renderTray(false);
+            if(game.role==='host') processTurnCoop(drag.shape,row,col); else roomChannel.publish('REQ_PLACE',{shape:drag.shape,r:row,c:col});
+        } else { placeShapeLocal(drag.shape,row,col); game.shapes[drag.slot]=null; renderTray(false); processTurnLocal(); }
+    } else if(!placed) {
+        const br=UI.board.getBoundingClientRect(); if(e.clientX>br.left&&e.clientX<br.right&&e.clientY>br.top&&e.clientY<br.bottom) { showStatus('cant_place','danger'); vibrate([50]); hideStatus(1200); }
+        const miniBlock = document.getElementById(`slot-${drag.slot}`).querySelector('.shape-mini'); if(miniBlock) miniBlock.style.opacity = '1';
+    }
+    if(drag.clone){drag.clone.remove();drag.clone=null;} drag.active=false; drag.id=null; drag.lastR=-1; drag.lastC=-1;
+}
+
+function canPlaceShape(grid,sr,sc) { for(let r=0;r<grid.length;r++) for(let c=0;c<grid[r].length;c++) if(grid[r][c]) { const tr=sr+r,tc=sc+c; if(tr<0||tr>=game.boardSize||tc<0||tc>=game.boardSize||game.board[tr][tc]!==null) return false; } return true; }
+function canPlaceSimulated(grid,sr,sc,board) { for(let r=0;r<grid.length;r++) for(let c=0;c<grid[r].length;c++) if(grid[r][c]) { const tr=sr+r,tc=sc+c; if(tr<0||tr>=game.boardSize||tc<0||tc>=game.boardSize||board[tr][tc]!==null) return false; } return true; }
+function highlightCells(grid,sr,sc,valid) { for(let r=0;r<grid.length;r++) for(let c=0;c<grid[r].length;c++) if(grid[r][c]) { const tr=sr+r,tc=sc+c; if(tr>=0&&tr<game.boardSize&&tc>=0&&tc<game.boardSize) document.getElementById(`cell-${tr}-${tc}`)?.classList.add(valid?'highlight':'highlight-error'); } }
+function clearHighlights() { document.querySelectorAll('.highlight,.highlight-error').forEach(c=>c.classList.remove('highlight','highlight-error')); }
+function renderGhostBlock(shape,sr,sc) { UI.ghost.innerHTML=''; for(let r=0;r<shape.grid.length;r++) for(let c=0;c<shape.grid[r].length;c++) if(shape.grid[r][c]) { const tr=sr+r,tc=sc+c; if(tr>=0&&tr<game.boardSize&&tc>=0&&tc<game.boardSize) { const g=document.createElement('div'); g.className=`ghost-cell ${shape.c}`; g.style.gridRowStart=tr+1; g.style.gridColumnStart=tc+1; UI.ghost.appendChild(g); } } }
+function clearGhostBlock() { UI.ghost.innerHTML=''; }
+function placeShapeLocal(shape,sr,sc) { for(let r=0;r<shape.grid.length;r++) for(let c=0;c<shape.grid[r].length;c++) if(shape.grid[r][c]) { game.board[sr+r][sc+c]=shape.c; document.getElementById(`cell-${sr+r}-${sc+c}`).className=`cell ${shape.c}`; } game.score += shape.grid.flat().filter(v=>v).length * 5; }
+
+function getClearData() {
+    const cells=new Set(), rowsClr=[], colsClr=[]; const centerStart = Math.floor(game.boardSize / 2) - 1; const centerEnd = Math.floor(game.boardSize / 2);
+    for(let r=0;r<game.boardSize;r++) if(game.board[r].every(v=>v!==null)) rowsClr.push(r);
+    for(let c=0;c<game.boardSize;c++) { let full=true; for(let r=0;r<game.boardSize;r++) if(game.board[r][c]===null){full=false;break;} if(full) colsClr.push(c); }
+    let isBingo = false; if(rowsClr.length > 0 && colsClr.length > 0) { if(rowsClr.some(r => r >= centerStart && r <= centerEnd) && colsClr.some(c => c >= centerStart && c <= centerEnd)) isBingo = true; }
+    rowsClr.forEach(r=>{for(let c=0;c<game.boardSize;c++)cells.add(`${r}-${c}`);}); colsClr.forEach(c=>{for(let r=0;r<game.boardSize;r++)cells.add(`${r}-${c}`);});
+    return {lines:Array.from(cells), multiLines:rowsClr.length+colsClr.length, isBingo};
+}
+
+// NEW SCORING SYSTEM
+function calcClearPoints(multiLines, isBingo, streak) { 
+    let base = 0;
+    if(multiLines === 1) base = 100;
+    else if(multiLines === 2) base = 300;
+    else if(multiLines === 3) base = 600;
+    else if(multiLines >= 4) base = 1200; // Epic!
+    
+    if(isBingo) base += 800; 
+    let multiplier = 1 + (Math.min(5, Math.max(0, streak - 1)) * 0.2); // Cap at 2.0x
+    return Math.floor(base * multiplier);
+}
+
+// GRAVITY MECHANIC
+function applyGravity() {
+    let moved = false;
+    for (let c = 0; c < game.boardSize; c++) {
+        let emptyRow = game.boardSize - 1;
+        for (let r = game.boardSize - 1; r >= 0; r--) {
+            if (game.board[r][c] !== null) {
+                if (r !== emptyRow) {
+                    game.board[emptyRow][c] = game.board[r][c];
+                    game.board[r][c] = null;
+                    moved = true;
+                }
+                emptyRow--;
+            }
+        }
+    }
+    if(moved) { renderBoard(); }
+}
+
+function processTurnLocal() {
+    const {lines,isBingo,multiLines}=getClearData();
+    if(lines.length>0) {
+        game.streak++; const points = calcClearPoints(multiLines,isBingo,game.streak); game.score+=points;
+        if(isBingo || multiLines >= 4) awardReroll(); 
+        
+        if(isBingo) playSfx('bingo'); else playSfx('clear'); vibrate([30, 50, 30]);
+        UI.board.classList.add('shake-active'); setTimeout(()=>UI.board.classList.remove('shake-active'),300);
+        let msg = `+${points}`; if(isBingo) msg="BINGO! +" + points; else if(multiLines>=4) msg="EPIC! +" + points; else if(multiLines===3) msg="TRIPLE! +" + points; else if(multiLines===2) msg="DOUBLE! +" + points;
+        showFloatingText(msg); updateStreakUI();
+        lines.forEach(id=>{const[r,c]=id.split('-');const cell=document.getElementById(`cell-${r}-${c}`);if(cell){cell.className=`cell exploding ${game.board[r][c]}`;game.board[r][c]=null;}});
+        
+        setTimeout(()=>{
+            if(game.mode === 'duel' && game.duelVariant === 'gravity') applyGravity();
+            else if(game.mode === 'solo' && document.getElementById('lb-var-gravity')?.classList.contains('active')) applyGravity(); 
+            renderBoard(); finalizeTurnLocal();
+        }, 300);
+    } else { 
+        game.streak=0; updateStreakUI(); 
+        if(game.mode === 'duel' && game.duelVariant === 'gravity') { applyGravity(); renderBoard(); }
+        finalizeTurnLocal(); 
+    }
+    updateScoreUI(); if(game.mode==='duel' && roomChannel && !game.isOver) roomChannel.publish('DUEL_SCORE',{score:game.score});
+}
+
+function finalizeTurnLocal() {
+    let isRefill = false; if(game.shapes.filter(s=>s===null).length===3) { game.shapes=getRandShapes(3); isRefill = true; }
+    renderTray(isRefill);
+    if(game.mode==='solo'||game.mode==='duel') {
+        if(isStuck(game.shapes,game.board)) {
+            if(game.mode==='duel' && roomChannel) { game.sessionOpWins++; roomChannel.publish('DUEL_DEATH',{score:game.score}); }
+            triggerGameOver("Papan Penuh! Nggak ada celah lagi.");
+        }
+    }
+}
+function isStuck(shapes,board) { for(const s of shapes) if(s) { for(let r=0;r<game.boardSize;r++) for(let c=0;c<game.boardSize;c++) if(canPlaceSimulated(s.grid,r,c,board)) return false; } return true; }
+
+function getHostStatePayload() { return {board:game.board,score:game.score,streak:game.streak,hostShapes:game.shapes,joinerShapes:game.partnerShapes}; }
+function processTurnCoop(shape,sr,sc) {
+    placeShapeLocal(shape,sr,sc); const {lines,isBingo,multiLines}=getClearData();
+    if(lines.length>0) { game.streak++; game.score+=calcClearPoints(multiLines,isBingo,game.streak); lines.forEach(id=>{const[r,c]=id.split('-');game.board[r][c]=null;}); } else game.streak=0;
+    
+    if(isBingo || multiLines >= 4) { awardReroll(); } 
+    
+    let isRefill = false; if(game.shapes.filter(s=>s===null).length===3&&game.partnerShapes.filter(s=>s===null).length===3) { game.shapes=getRandShapes(3); game.partnerShapes=getRandShapes(3); isRefill=true; }
+    roomChannel.publish('SYNC_STATE',getHostStatePayload());
+    if(lines.length>0) {
+        if(isBingo) playSfx('bingo'); else playSfx('clear'); vibrate([30,50,30]);
+        UI.board.classList.add('shake-active'); setTimeout(()=>UI.board.classList.remove('shake-active'),300);
+        if(isBingo) showFloatingText("BINGO!"); else if(multiLines>=4) showFloatingText("EPIC!"); else if(multiLines===3) showFloatingText("TRIPLE!");
+        updateScoreUI(); updateStreakUI(); lines.forEach(id=>{const[r,c]=id.split('-');const cell=document.getElementById(`cell-${r}-${c}`);if(cell) cell.className='cell exploding';});
+        
+        setTimeout(()=>{
+            renderBoard(); checkCoopGameOverHost(); game.isMyTurn=true; hideStatus(0);
+        }, 300);
+    } else { updateScoreUI(); updateStreakUI(); renderBoard(); renderTray(isRefill); checkCoopGameOverHost(); game.isMyTurn=true; hideStatus(0); }
+}
+function checkCoopGameOverHost() { if(isStuck(game.shapes,game.board)&&isStuck(game.partnerShapes,game.board)) { if(game.score > game.sessionCoopBest) game.sessionCoopBest = game.score; roomChannel.publish('GAME_OVER',{score:game.score}); triggerGameOver("Tim Kehabisan Celah!"); } }
+function syncCoopState(data) {
+    game.board=data.board; game.score=data.score; game.streak=data.streak; const oldShapes = JSON.stringify(game.shapes);
+    if(game.role==='joiner'){game.shapes=data.joinerShapes;game.partnerShapes=data.hostShapes;} else{game.shapes=data.hostShapes;game.partnerShapes=data.joinerShapes;}
+    const isRefill = (oldShapes !== JSON.stringify(game.shapes) && game.shapes.filter(s=>s!==null).length===3);
+    updateScoreUI(); updateStreakUI(); renderBoard(); renderTray(isRefill);
+    const amIStuck=isStuck(game.shapes,game.board); const pStuck=isStuck(game.partnerShapes,game.board);
+    if(amIStuck&&!pStuck) showStatus('stuck_self','warn'); else if(pStuck&&!amIStuck) showStatus('stuck_partner','info'); else hideStatus(0);
+    game.isMyTurn=true;
+}
+
+// UI UPDATE & TIMER
+function showFloatingText(msg) { const el=document.createElement('div'); el.className='floating-text text-2xl'; el.style.color='#2ed573'; el.innerText=msg; document.body.appendChild(el); setTimeout(()=>el.remove(),1200); }
+function updateScoreUI() { 
+    document.getElementById('score-display').innerText = game.score; 
+    const p1El = document.getElementById('p1-score');
+    const p2El = document.getElementById('p2-score');
+    p1El.innerText = game.score; p2El.innerText = game.opScore; 
+    
+    if (game.mode === 'duel') {
+        p1El.className = "text-base font-black leading-none mt-0.5 transition-colors duration-300";
+        p2El.className = "text-base font-black leading-none mt-0.5 transition-colors duration-300";
+        if (game.score > game.opScore) { p1El.classList.add('text-success'); p2El.classList.add('text-danger'); } 
+        else if (game.score < game.opScore) { p1El.classList.add('text-danger'); p2El.classList.add('text-success'); } 
+        else { p1El.classList.add('text-slate-600'); p2El.classList.add('text-slate-600'); }
+    }
+}
+function updateStreakUI() { const ind=document.getElementById('streak-indicator'); if(game.streak>1){document.getElementById('streak-text').innerText=`${game.streak}x Combo`;ind.style.opacity='1';} else ind.style.opacity='0'; }
+
+function startTimer(sec) {
+    stopTimer(); game.timeLeft=sec; document.getElementById('timer-display').style.display='flex'; document.getElementById('timer-bar-outer').classList.remove('hidden'); updateTimerUI();
+    game.timerInterval=setInterval(()=>{
+        game.timeLeft--; updateTimerUI();
+        if(game.timeLeft<=10) { document.getElementById('timer-bar-inner').classList.add('urgent'); showStatus('time_low','danger'); hideStatus(1400); }
+        if(game.timeLeft<=0) { stopTimer(); onTimerUp(); }
+    },1000);
+}
+function stopTimer() { if(game.timerInterval){clearInterval(game.timerInterval);game.timerInterval=null;} }
+function updateTimerUI() { const m=Math.floor(game.timeLeft/60),s=game.timeLeft%60; document.getElementById('timer-text').innerText=`${m}:${s<10?'0':''}${s}`; document.getElementById('timer-bar-inner').style.width=`${(game.timeLeft/game.duelDuration)*100}%`; }
+function onTimerUp() { if(game.isOver) return; if(roomChannel) roomChannel.publish('TIME_UP',{score:game.score}); resolveTimeAttack(game.score, game.opScore, true); }
+function resolveTimeAttack(myScore, opScore, iInitiated) {
+    if(game.isOver) return; 
+    if(myScore>opScore) { game.sessionWins++; triggerGameOver(`Waktu Habis!\nSkormu lebih tinggi`, true); }
+    else if(myScore<opScore) { game.sessionOpWins++; triggerGameOver(`Waktu Habis!\nSkor lawan lebih tinggi`); }
+    else triggerGameOver(`Waktu Habis!\nSkor SERI!`);
+}
+
+function triggerGameOver(reason='Papan Penuh!', isWin=false) {
+    if(game.isOver) return; game.isOver=true; stopTimer(); playSfx(isWin ? 'bingo' : 'fail'); vibrate(isWin ? [50,50,50] : [200, 100, 200]);
+    document.getElementById('modal-title').innerText= isWin ? 'MENANG!' : 'GAME OVER'; document.getElementById('modal-title').style.color= isWin ? '#2ed573' : '#334155';
+    document.getElementById('modal-desc').innerText=reason; document.getElementById('final-score').innerText=game.score;
+    const bestEl=document.getElementById('final-best');
+    if(game.mode==='solo'&&game.score>localBestScore) { localBestScore=game.score; localStorage.setItem('kbk_best',localBestScore); document.getElementById('my-best-score').innerText=localBestScore; bestEl.classList.remove('hidden'); } else { bestEl.classList.add('hidden'); }
+    if(game.mode==='coop'&&game.score>=game.sessionCoopBest) { bestEl.classList.remove('hidden'); }
+    
+    const hostAct = document.getElementById('host-actions');
+    const joinAct = document.getElementById('joiner-waiting-action');
+    if (game.mode === 'solo') {
+        hostAct.classList.remove('hidden');
+        document.getElementById('btn-play-again').style.display = 'flex';
+        document.getElementById('btn-back-lobby').style.display = 'none';
+        joinAct.classList.add('hidden');
+    } else {
+        if (game.role === 'host') {
+            hostAct.classList.remove('hidden');
+            document.getElementById('btn-play-again').style.display = 'flex';
+            document.getElementById('btn-back-lobby').style.display = 'flex';
+            joinAct.classList.add('hidden');
+        } else {
+            hostAct.classList.add('hidden');
+            joinAct.classList.remove('hidden');
+        }
+    }
+    
+    openModal('status-modal');
+}
+
+window.handlePlayAgain = () => {
+    if(game.mode === 'solo') { window.startSolo(); return; }
+    if(game.role === 'host' && roomChannel) {
+        roomChannel.publish('HOST_PLAY_AGAIN', {});
+        startGameNetwork();
+    }
+};
+
+window.backToLobby = () => {
+    if(roomChannel && game.role === 'host') { roomChannel.publish('HOST_BACK_LOBBY', {}); }
+    goToLobbyReset();
+};
+
+window.startSolo = () => {
+    initAudioContext(); game.mode='solo'; game.isOver=false; game.score=0; game.streak=0; game.opScore=0; game.isGameStarted=true; game.shapes=getRandShapes(3); game.rerolls=1; updateRerollUI();
+    document.getElementById('info-label-1').innerText='Solo'; document.getElementById('info-val-1').innerText=playerName;
+    document.getElementById('partner-header').classList.add('hidden'); document.getElementById('duel-scoreboard').classList.add('hidden'); 
+    // Menghindari akses null dengan menghapus classList dari elemen yang hilang
+    document.getElementById('solo-score-box').classList.remove('hidden'); document.getElementById('timer-display').style.display='none'; document.getElementById('timer-bar-outer').classList.add('hidden');
+    hideStatus(0); updateScoreUI(); updateStreakUI(); initBoard(); renderTray(true); switchScreen('screen-game');
+};
+window.quitGame = () => { if(roomChannel){try{roomChannel.publish('LEAVE',{});}catch(_){}} cleanupMultiplayer(); showMenu(); };
+
+// INIT & RESIZE HANDLING
+window.addEventListener('load', () => { setTimeout(() => { const splash = document.getElementById('splash-screen'); splash.classList.add('splash-hide'); setTimeout(() => splash.remove(), 600); switchScreen('screen-menu'); }, 1500); });
+window.addEventListener('beforeunload',()=>{ if(roomChannel&&!game.isOver) try{roomChannel.publish('LEAVE',{});}catch(_){} });
+window.addEventListener('resize', () => { if(game.isGameStarted) { drag.cellW = getCellSize(); } });
+
+// PWA MANIFEST
+const svgIcon = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='120' fill='%23f8fafc'/%3E%3Cpath fill='%236366f1' d='M156 156h200v200H156z' rx='40'/%3E%3Crect width='80' height='80' x='176' y='176' fill='%23ff4757' rx='15'/%3E%3Crect width='80' height='80' x='276' y='276' fill='%232ed573' rx='15'/%3E%3C/svg%3E";
+const manifestData = { 
+    name: "Kubik", short_name: "Kubik", 
+    start_url: window.location.href.split('?')[0], 
+    display: "standalone", orientation: "portrait",
+    background_color: "#f8fafc", theme_color: "#6366f1", 
+    icons: [{ src: svgIcon, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }] 
+};
+const linkManifest = document.createElement('link'); 
+linkManifest.rel = 'manifest'; linkManifest.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestData)); 
+document.head.appendChild(linkManifest);
+</script>
+</body>
+</html>
